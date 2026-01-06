@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fatima Physics Lab | Speed of Sound (Air Column Resonance)</title>
+
+  <!-- p5.js -->
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+
+  <style>
+    :root { --bg:#0b1220; --panel:#101a33; --card:#0e1730; --text:#eef3ff; --muted:#aab6d4; --ok:#30d158; --bad:#ff453a; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,system-ui,"Segoe UI",Roboto,Arial; }
+    header { padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
+    header h1 { margin:0; font-size:18px; }
+    header p { margin:6px 0 0; color:var(--muted); font-size:13px; line-height:1.5; }
+
+    .layout { display:grid; grid-template-columns: 360px 1fr; gap:12px; padding:12px; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel { background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:12px; }
+    .panel h2 { margin:0 0 10px; font-size:15px; }
+    .row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+    label { font-size:13px; color:var(--muted); }
+    input[type="number"], input[type="text"] { width:140px; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:var(--card); color:var(--text); font-size:14px; }
+    select { padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:var(--card); color:var(--text); font-size:14px; max-width: 100%; }
+
+    .btn { padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); color:var(--text); font-weight:700; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: rgba(48, 209, 88, .16); border-color: rgba(48, 209, 88, .35); }
+
+    .radio-group { display:flex; gap:10px; flex-wrap:wrap; }
+    .radio { background:var(--card); border:1px solid rgba(255,255,255,.12); padding:10px 12px; border-radius:12px; display:flex; gap:8px; align-items:center; }
+
+    .status { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.4; }
+    .status strong { color:var(--text); }
+
+    .main { display:grid; grid-template-rows: 1fr auto auto; gap:12px; min-height: 560px; }
+    .canvasWrap { background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:10px; }
+    #sketch-holder { width:100%; height:100%; }
+
+    .bottom { background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:12px; }
+
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    @media (max-width: 980px) { .grid2 { grid-template-columns: 1fr; } }
+
+    .kpi { background:var(--card); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px; }
+    .kpi .t { color:var(--muted); font-size:12px; }
+    .kpi .v { font-size:18px; margin-top:6px; font-weight:800; }
+
+    .lamp { display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--bad); }
+    .dot.ok { background:var(--ok); }
+
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    .hint { color:var(--muted); font-size:12px; line-height:1.55; margin-top:8px; }
+
+    table { width:100%; border-collapse:collapse; }
+    th, td { border-bottom:1px solid rgba(255,255,255,.10); padding:8px; font-size:12px; text-align:right; }
+    th { color:var(--muted); font-weight:700; }
+    .tableWrap { overflow:auto; border-radius:12px; border:1px solid rgba(255,255,255,.08); }
+
+    /* Print → PDF */
+    @media print {
+      body { background:white; color:black; }
+      header, .layout { color:black; }
+      .layout { grid-template-columns: 1fr; }
+      .panel, .canvasWrap, .bottom { background:white; border:1px solid #ddd; }
+      .btn, .lamp, #sketch-holder { display:none !important; }
+      th, td { border-bottom:1px solid #ddd; }
+      .kpi { border:1px solid #ddd; }
+    }
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>Fatima Physics Lab — قياس سرعة الصوت (أنبوب هوائي عمودي)</h1>
+  <p>
+    الفكرة: نختار شوكة رنانة (تردد f) ونغيّر طول عمود الهواء L حتى يحدث الرنين (أعلى شدة). نلتقط L1 و L2 لرنينين متتاليين، ثم نحسب λ و v.
+  </p>
+</header>
+
+<div class="layout">
+  <!-- LEFT CONTROLS -->
+  <section class="panel">
+    <h2>١) درجة الحرارة (من مدن السعودية أو يدوي)</h2>
+
+    <div class="row">
+      <label for="ksaCity">المدينة</label>
+      <select id="ksaCity"></select>
+      <button class="btn" id="getCityWeather">Get Weather</button>
+    </div>
+
+    <div class="row">
+      <label for="tempC">أو أدخلها يدويًا (°C)</label>
+      <input id="tempC" type="number" step="0.1" value="25.0" />
+      <button class="btn" id="applyTemp">Apply</button>
+    </div>
+
+    <div class="row">
+      <span class="lamp" id="weatherLamp"><span class="dot" id="weatherDot"></span><span id="weatherText">Source: Manual</span></span>
+    </div>
+
+    <div class="hint">
+      • جلب الطقس يستخدم Open-Meteo (بدون API Key).  [oai_citation:4‡open-meteo.com](https://open-meteo.com/?utm_source=chatgpt.com) <br/>
+      • إذا ما تبين طقس: اكتبي درجة الحرارة من أي مصدر (تطبيق طقس/ميزان). <br/>
+    </div>
+
+    <hr style="border:0;border-top:1px solid rgba(255,255,255,.08); margin:12px 0;">
+
+    <h2>٢) إعدادات الأنبوب والشوكة</h2>
+
+    <div class="row">
+      <label for="tubeType">نوع الأنبوب</label>
+      <select id="tubeType">
+        <option value="closed-open">مغلق/مفتوح (Closed–Open)</option>
+        <option value="open-open">مفتوح/مفتوح (Open–Open)</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label>الشوكة الرنانة</label>
+      <div class="radio-group" id="forkGroup">
+        <label class="radio"><input type="radio" name="fork" value="256"> 256 Hz</label>
+        <label class="radio"><input type="radio" name="fork" value="320" checked> 320 Hz</label>
+        <label class="radio"><input type="radio" name="fork" value="384"> 384 Hz</label>
+      </div>
+    </div>
+
+    <hr style="border:0;border-top:1px solid rgba(255,255,255,.08); margin:12px 0;">
+
+    <h2>٣) تصحيح طرف الأنبوب (End Correction)</h2>
+    <div class="row">
+      <label class="radio"><input id="endCorrOn" type="checkbox" checked> تفعيل التصحيح</label>
+    </div>
+    <div class="row">
+      <label for="radiusCm">نصف قطر الأنبوب r (cm)</label>
+      <input id="radiusCm" type="number" step="0.1" value="1.5" />
+    </div>
+    <div class="hint">
+      نستخدم تقريب شائع: <span class="mono">L_eff = L + 0.6 r</span> (للطرف المفتوح).<br/>
+      إذا الأنبوب مفتوح من الطرفين: نضيف التصحيح للطرفين (≈ 1.2r).
+    </div>
+
+    <hr style="border:0;border-top:1px solid rgba(255,255,255,.08); margin:12px 0;">
+
+    <h2>٤) التشغيل والالتقاط</h2>
+    <div class="row">
+      <button class="btn primary" id="start">Start Sound</button>
+      <button class="btn" id="stop">Stop</button>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="capL1">Capture L1</button>
+      <button class="btn" id="capL2">Capture L2</button>
+      <button class="btn" id="addResult">زر النتائج (Add Row)</button>
+    </div>
+
+    <div class="status" id="captureStatus">L1: — | L2: —</div>
+
+    <div class="row">
+      <button class="btn" id="printPdf">طباعة / PDF</button>
+      <button class="btn" id="clearTable">مسح الجدول</button>
+    </div>
+    <div class="hint">
+      زر PDF يفتح نافذة الطباعة، ومن الآيباد اختاري “Save as PDF”.  [oai_citation:5‡developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Web/API/Window/print?utm_source=chatgpt.com)
+    </div>
+
+  </section>
+
+  <!-- MAIN: CANVAS + RESULTS + TABLE -->
+  <section class="main">
+    <div class="canvasWrap">
+      <div class="row" style="justify-content:space-between;">
+        <div class="lamp"><span class="dot" id="resDot"></span><span id="resText">No resonance</span></div>
+        <div class="mono" id="readout">L = 0.30 m</div>
+      </div>
+      <div class="hint" style="margin-top:0;">
+        اسحبي داخل الأنبوب لتغيير طول عمود الهواء <span class="mono">L</span> (عمودي) حتى يظهر الرنين 🟢
+      </div>
+      <div id="sketch-holder"></div>
+    </div>
+
+    <div class="bottom">
+      <div class="grid2">
+        <div class="kpi">
+          <div class="t">v(T) من الحرارة</div>
+          <div class="v mono" id="vTemp">— m/s</div>
+          <div class="status">المعادلة: <span class="mono">v ≈ 331.3 + 0.606T</span></div>
+        </div>
+
+        <div class="kpi">
+          <div class="t">λ(T) = v(T)/f</div>
+          <div class="v mono" id="lambdaTemp">— m</div>
+          <div class="status mono" id="forkNote">f = 320 Hz</div>
+        </div>
+
+        <div class="kpi">
+          <div class="t">القياس (L1, L2, ΔL)</div>
+          <div class="v mono" id="deltaL">ΔL = — m</div>
+          <div class="status mono" id="lVals">L1=— | L2=—</div>
+        </div>
+
+        <div class="kpi">
+          <div class="t">v_exp من التجربة</div>
+          <div class="v mono" id="vExp">— m/s</div>
+          <div class="status mono" id="err">Error = — %</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:12px;">
+        <h2>ملاحظة</h2>
+        <div class="status">
+          1) للحصول على قياس أدق: خذي <strong>رنينين متتاليين</strong> واحسبي الفرق. <br/>
+          2) فعّلي End Correction إذا الأنبوب قطره غير مهمل (خصوصًا عند الترددات العالية).<br/>
+          3) كرري التجربة لكل شوكة ثم قارني النتائج.
+        </div>
+
+        <h2 style="margin-top:12px;">استنتاج</h2>
+        <div class="status" id="conclusion">
+          عند ثبات درجة الحرارة: كلما زاد التردد تقل λ، وتظهر أنماط رنين مختلفة داخل الأنبوب. سرعة الصوت تعتمد على درجة الحرارة، لذا تغيّر T يغيّر v ومواضع الرنين.
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <h2 style="margin:0 0 10px; font-size:15px;">جدول النتائج</h2>
+      <div class="tableWrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>المدينة</th>
+              <th>T (°C)</th>
+              <th>نوع الأنبوب</th>
+              <th>f (Hz)</th>
+              <th>r (cm)</th>
+              <th>L1 (m)</th>
+              <th>L2 (m)</th>
+              <th>ΔL (m)</th>
+              <th>v(T) (m/s)</th>
+              <th>v_exp (m/s)</th>
+              <th>Error %</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ---------- Cities (Saudi only) ----------
+  // (Lat/Lon approximate; good enough for weather lookup)
+  const SA_CITIES = [
+    { name:"الرياض",  lat:24.7136, lon:46.6753 },
+    { name:"جدة",    lat:21.4858, lon:39.1925 },
+    { name:"مكة",    lat:21.3891, lon:39.8579 },
+    { name:"المدينة",lat:24.5247, lon:39.5692 },
+    { name:"الدمام", lat:26.4207, lon:50.0888 },
+    { name:"الخبر",  lat:26.2172, lon:50.1971 },
+    { name:"الظهران",lat:26.2361, lon:50.0393 },
+    { name:"الطائف", lat:21.2703, lon:40.4158 },
+    { name:"أبها",   lat:18.2164, lon:42.5053 },
+    { name:"خميس مشيط",lat:18.306, lon:42.729 },
+    { name:"تبوك",   lat:28.3838, lon:36.5550 },
+    { name:"حائل",   lat:27.5114, lon:41.7208 },
+    { name:"بريدة",  lat:26.3592, lon:43.9818 },
+    { name:"نجران",  lat:17.5650, lon:44.2289 },
+    { name:"جازان",  lat:16.8892, lon:42.5511 },
+    { name:"ينبع",   lat:24.0889, lon:38.0637 },
+    { name:"الجبيل", lat:27.0110, lon:49.6583 }
+  ];
+
+  const citySelect = document.getElementById("ksaCity");
+  SA_CITIES.forEach((c, i) => {
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = c.name;
+    citySelect.appendChild(opt);
+  });
+
+  // ---------- State ----------
+  let soundOn = false;
+  let T = 25.0;        // °C
+  let f = 320;         // Hz
+  let tubeType = "closed-open";
+  let L = 0.30;        // m (measured length)
+  let L1 = null, L2 = null;
+
+  const Lmin = 0.05, Lmax = 1.20;
+  const resonanceTolerance = 0.01; // 1 cm
+
+  // End correction
+  let endCorrEnabled = true;
+  let r_cm = 1.5;
+
+  // v(T)
+  function vFromTemp(tempC) { return 331.3 + 0.606 * tempC; }
+  function lambdaFrom(v, freq) { return v / freq; }
+
+  function endCorrectionMeters() {
+    if (!endCorrEnabled) return 0;
+    const r_m = (r_cm / 100);
+    // Approx: 0.6r per open end
+    const openEnds = (tubeType === "closed-open") ? 1 : 2;
+    return 0.6 * r_m * openEnds;
+  }
+
+  function L_eff() { return L + endCorrectionMeters(); }
+
+  function resonanceLengths(lambda) {
+    const arr = [];
+    if (tubeType === "closed-open") {
+      for (let n=1; n<=4; n++) arr.push(((2*n-1) * lambda) / 4);
+    } else {
+      for (let n=1; n<=4; n++) arr.push((n * lambda) / 2);
+    }
+    return arr;
+  }
+
+  function nearestResonance(lambda) {
+    const lens = resonanceLengths(lambda);
+    let best = { idx: -1, Lr: null, diff: Infinity };
+    const Le = L_eff();
+    lens.forEach((Lr, i) => {
+      const d = Math.abs(Le - Lr);
+      if (d < best.diff) best = { idx: i+1, Lr, diff: d };
+    });
+    return best;
+  }
+
+  function setWeatherStatus(ok, msg) {
+    const dot = document.getElementById("weatherDot");
+    const text = document.getElementById("weatherText");
+    ok ? dot.classList.add("ok") : dot.classList.remove("ok");
+    text.textContent = msg;
+  }
+
+  async function fetchWeatherTempByCoords(lat, lon) {
+    // Open-Meteo forecast endpoint with current temperature_2m  [oai_citation:6‡open-meteo.com](https://open-meteo.com/en/docs?utm_source=chatgpt.com)
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Weather fetch failed");
+    const data = await res.json();
+    const temp = data?.current?.temperature_2m;
+    if (typeof temp !== "number") throw new Error("Temperature not found");
+    return temp;
+  }
+
+  function updateUI() {
+    const vT = vFromTemp(T);
+    const lamT = lambdaFrom(vT, f);
+    const best = nearestResonance(lamT);
+    const isRes = soundOn && best.diff <= resonanceTolerance;
+
+    document.getElementById("vTemp").textContent = `${vT.toFixed(1)} m/s`;
+    document.getElementById("lambdaTemp").textContent = `${lamT.toFixed(3)} m`;
+    document.getElementById("forkNote").textContent = `f = ${f} Hz`;
+    document.getElementById("readout").textContent = `L = ${L.toFixed(2)} m  |  L_eff = ${(L_eff()).toFixed(2)} m`;
+
+    const l1txt = (L1 === null) ? "—" : L1.toFixed(3);
+    const l2txt = (L2 === null) ? "—" : L2.toFixed(3);
+    document.getElementById("captureStatus").textContent = `L1: ${l1txt} | L2: ${l2txt}`;
+    document.getElementById("lVals").textContent = `L1=${l1txt} | L2=${l2txt}`;
+
+    if (L1 !== null && L2 !== null) {
+      const dL = Math.abs(L2 - L1);
+      document.getElementById("deltaL").textContent = `ΔL = ${dL.toFixed(3)} m`;
+
+      // Successive resonances: ΔL ≈ λ/2  => λ_exp = 2ΔL
+      const lambdaExp = 2 * dL;
+      const vExp = f * lambdaExp;
+
+      document.getElementById("vExp").textContent = `${vExp.toFixed(1)} m/s`;
+      const err = Math.abs(vExp - vT) / vT * 100;
+      document.getElementById("err").textContent = `Error = ${err.toFixed(1)} %`;
+    } else {
+      document.getElementById("deltaL").textContent = `ΔL = — m`;
+      document.getElementById("vExp").textContent = `— m/s`;
+      document.getElementById("err").textContent = `Error = — %`;
+    }
+
+    const dot = document.getElementById("resDot");
+    const text = document.getElementById("resText");
+    if (isRes) { dot.classList.add("ok"); text.textContent = `Resonance! (Mode n=${best.idx})`; }
+    else { dot.classList.remove("ok"); text.textContent = soundOn ? "Searching…" : "No resonance"; }
+  }
+
+  // ---------- Events ----------
+  document.getElementById("applyTemp").addEventListener("click", () => {
+    const val = parseFloat(document.getElementById("tempC").value);
+    if (!Number.isFinite(val)) return;
+    T = val;
+    setWeatherStatus(false, "Source: Manual");
+    updateUI();
+  });
+
+  document.getElementById("getCityWeather").addEventListener("click", async () => {
+    const idx = parseInt(citySelect.value, 10);
+    const city = SA_CITIES[idx];
+    try {
+      setWeatherStatus(false, `Fetching weather: ${city.name}…`);
+      const temp = await fetchWeatherTempByCoords(city.lat, city.lon);
+      T = temp;
+      document.getElementById("tempC").value = T.toFixed(1);
+      const now = new Date();
+      setWeatherStatus(true, `Source: Weather (${city.name}) | ${now.toLocaleTimeString()}`);
+      updateUI();
+    } catch {
+      setWeatherStatus(false, "Weather fetch failed");
+    }
+  });
+
+  document.getElementById("tubeType").addEventListener("change", (e) => {
+    tubeType = e.target.value;
+    updateUI();
+  });
+
+  document.getElementById("forkGroup").addEventListener("change", () => {
+    f = parseFloat(document.querySelector('input[name="fork"]:checked').value);
+    updateUI();
+  });
+
+  document.getElementById("endCorrOn").addEventListener("change", (e) => {
+    endCorrEnabled = e.target.checked;
+    updateUI();
+  });
+
+  document.getElementById("radiusCm").addEventListener("input", (e) => {
+    const val = parseFloat(e.target.value);
+    if (!Number.isFinite(val) || val <= 0) return;
+    r_cm = val;
+    updateUI();
+  });
+
+  document.getElementById("start").addEventListener("click", () => { soundOn = true; updateUI(); });
+  document.getElementById("stop").addEventListener("click", () => { soundOn = false; updateUI(); });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    soundOn = false;
+    L = 0.30;
+    L1 = null; L2 = null;
+    updateUI();
+  });
+
+  document.getElementById("capL1").addEventListener("click", () => { L1 = L; updateUI(); });
+  document.getElementById("capL2").addEventListener("click", () => { L2 = L; updateUI(); });
+
+  document.getElementById("addResult").addEventListener("click", () => {
+    const tbody = document.querySelector("#resultsTable tbody");
+    const vT = vFromTemp(T);
+
+    const city = SA_CITIES[parseInt(citySelect.value,10)]?.name ?? "—";
+    const rtxt = endCorrEnabled ? r_cm.toFixed(1) : "0.0";
+
+    const l1 = (L1 === null) ? null : L1;
+    const l2 = (L2 === null) ? null : L2;
+
+    let dL = null, vExp = null, err = null;
+    if (l1 !== null && l2 !== null) {
+      dL = Math.abs(l2 - l1);
+      const lambdaExp = 2 * dL;
+      vExp = f * lambdaExp;
+      err = Math.abs(vExp - vT) / vT * 100;
+    }
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${city}</td>
+      <td class="mono">${T.toFixed(1)}</td>
+      <td>${tubeType === "closed-open" ? "مغلق/مفتوح" : "مفتوح/مفتوح"}</td>
+      <td class="mono">${f.toFixed(0)}</td>
+      <td class="mono">${rtxt}</td>
+      <td class="mono">${l1 === null ? "—" : l1.toFixed(3)}</td>
+      <td class="mono">${l2 === null ? "—" : l2.toFixed(3)}</td>
+      <td class="mono">${dL === null ? "—" : dL.toFixed(3)}</td>
+      <td class="mono">${vT.toFixed(1)}</td>
+      <td class="mono">${vExp === null ? "—" : vExp.toFixed(1)}</td>
+      <td class="mono">${err === null ? "—" : err.toFixed(1)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("clearTable").addEventListener("click", () => {
+    document.querySelector("#resultsTable tbody").innerHTML = "";
+  });
+
+  document.getElementById("printPdf").addEventListener("click", () => {
+    // Opens print dialog -> user can "Save as PDF"  [oai_citation:7‡developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Web/API/Window/print?utm_source=chatgpt.com)
+    window.print();
+  });
+
+  // ---------- p5 sketch ----------
+  let canvasH = 520;
+
+  function setup() {
+    const holder = document.getElementById("sketch-holder");
+    const cnv = createCanvas(holder.clientWidth - 2, canvasH);
+    cnv.parent("sketch-holder");
+    updateUI();
+  }
+
+  function windowResized() {
+    const holder = document.getElementById("sketch-holder");
+    resizeCanvas(holder.clientWidth - 2, canvasH);
+  }
+
+  function draw() {
+    background(11, 18, 32);
+
+    const vT = vFromTemp(T);
+    const lamT = lambdaFrom(vT, f);
+    const best = nearestResonance(lamT);
+    const isRes = soundOn && best.diff <= resonanceTolerance;
+
+    // tube (vertical)
+    const tubeX = width * 0.40;
+    const tubeY = 40;
+    const tubeW = 160;
+    const tubeH = height - 110;
+
+    // outline
+    noFill();
+    stroke(235);
+    strokeWeight(2);
+    rect(tubeX, tubeY, tubeW, tubeH, 14);
+
+    // water level from L
+    const airPix = map(L, Lmin, Lmax, 60, tubeH-24, true);
+    const waterTop = tubeY + tubeH - airPix;
+
+    noStroke();
+    fill(40, 90, 160, 190);
+    rect(tubeX+2, waterTop, tubeW-4, (tubeY+tubeH) - waterTop - 2, 12);
+
+    // labels
+    fill(255);
+    textSize(12);
+    textAlign(CENTER);
+    text("OPEN", tubeX + tubeW/2, tubeY - 10);
+    text(tubeType === "closed-open" ? "CLOSED (water)" : "OPEN", tubeX + tubeW/2, tubeY + tubeH + 18);
+
+    // standing wave in air region
+    const airTop = tubeY + 10;
+    const airBottom = waterTop - 8;
+
+    stroke(255, isRes ? 220 : 90);
+    strokeWeight(isRes ? 2.6 : 1.2);
+    noFill();
+
+    const midX = tubeX + tubeW/2;
+    const amp = isRes ? 30 : 12;
+    const n = Math.max(1, best.idx);
+
+    beginShape();
+    for (let i=0; i<=140; i++) {
+      const t = i/140;
+      const y = lerp(airTop, airBottom, t);
+      const phase = t * n * TWO_PI;
+      const x = midX + amp * sin(phase);
+      vertex(x, y);
+    }
+    endShape();
+
+    // resonance meter
+    const meterX = width * 0.72;
+    const meterY = 90;
+    const meterW = 28;
+    const meterH = height - 170;
+
+    noFill(); stroke(235);
+    rect(meterX, meterY, meterW, meterH, 10);
+
+    let level = 0.08;
+    if (soundOn) {
+      level = 1 / (1 + (best.diff / resonanceTolerance) ** 2);
+      level = constrain(level, 0.08, 1);
+    }
+    noStroke();
+    fill(48, 209, 88, 200);
+    rect(meterX+2, meterY + meterH*(1-level), meterW-4, meterH*level - 2, 8);
+
+    fill(255);
+    textAlign(LEFT);
+    textSize(13);
+    text("Resonance", meterX - 10, meterY - 16);
+
+    // bottom info
+    textSize(12);
+    fill(170,182,212);
+    textAlign(LEFT);
+    text(`Mode n=${best.idx} | target Lr=${best.Lr.toFixed(3)} m | diff=${best.diff.toFixed(3)} m`, 14, height - 18);
+
+    // end correction info
+    textAlign(RIGHT);
+    text(`End Corr: ${endCorrEnabled ? "ON" : "OFF"} | Δ=${endCorrectionMeters().toFixed(3)} m | L_eff=${L_eff().toFixed(3)} m`, width - 14, height - 18);
+  }
+
+  // Drag inside tube to set L
+  function mouseDragged() {
+    const tubeX = width * 0.40;
+    const tubeY = 40;
+    const tubeW = 160;
+    const tubeH = height - 110;
+
+    if (mouseX >= tubeX && mouseX <= tubeX + tubeW && mouseY >= tubeY && mouseY <= tubeY + tubeH) {
+      const airPix = (tubeY + tubeH) - mouseY;
+      L = map(airPix, 60, tubeH-24, Lmin, Lmax, true);
+      updateUI();
+    }
+  }
+
+  // init
+  updateUI();
+</script>
+</body>
+</html>
